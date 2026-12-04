@@ -67,12 +67,18 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
 .fin-ok{ width:96px; height:96px; border-radius:50%; background:var(--ok); color:#06130B; display:grid; place-items:center; font-size:52px; font-weight:900; box-shadow:0 0 40px -6px var(--ok); }
 .fin b{ font-size:38px; letter-spacing:.04em; } .fin p{ margin:0; color:#CFCFD4; font-size:16px; max-width:360px; }
 .oculto{ display:none !important; }
+.volver{ width:34px; height:34px; border-radius:10px; border:0; background:#141416; box-shadow:inset 0 0 0 1px #2A2A2E; color:#fff; font-size:22px; font-weight:800; flex:none; cursor:pointer; }
+.pdots{ display:flex; justify-content:center; gap:12px; margin:4px 0 6px; } .pdots i{ width:14px; height:14px; border-radius:50%; box-shadow:inset 0 0 0 2px #3A3A40; } .pdots i.on{ background:#C98BFF; box-shadow:none; }
+.pad{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:300px; margin:8px auto 0; }
+.pad button{ height:62px; border:0; border-radius:18px; background:#141416; box-shadow:inset 0 0 0 1px #2A2A2E; color:#fff; font:800 24px inherit; font-family:inherit; cursor:pointer; } .pad button:active{ background:rgba(178,70,255,.25); }
+.parada .flecha{ color:var(--muted); font-size:22px; font-weight:800; }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><div class="logo">S</div><div><b id="tNom">Logística S · Chofer</b><small id="tSub">Cargando el reparto…</small></div><div class="sp"></div><button class="sync" id="sync"><i></i><span id="syncT">…</span></button></div>
+  <div class="top"><button class="volver oculto" id="volver" title="Mis repartos">‹</button><div class="logo">S</div><div><b id="tNom">Logística S · Chofer</b><small id="tSub">Cargando el reparto…</small></div><div class="sp"></div><button class="sync" id="sync"><i></i><span id="syncT">…</span></button></div>
   <div id="sinLink" class="oculto"><div class="card"><h3 style="margin:0 0 6px">Falta el link del reparto</h3><p class="mini" style="margin:0">Abrí esta app desde el link que te mandaron del depósito (o escaneá el QR del reparto). Cada reparto tiene su propio link.</p></div></div>
+  <div id="home" class="oculto"></div>
   <div id="app" class="oculto">
     <div id="cerrado" class="aviso al oculto">Este reparto está cerrado en el depósito: se puede ver, pero ya no se cargan escaneos.</div>
     <div class="seg" id="seg"><button class="on" data-m="carga">CARGA</button><button data-m="entrega">ENTREGA</button></div>
@@ -107,7 +113,7 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
   </div>
 </main>
 <div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>
-<div class="fin oculto" id="fin"><div class="fin-ok">✓</div><b>FINALIZADO</b><p id="finTxt"></p></div>
+<div class="fin oculto" id="fin"><div class="fin-ok">✓</div><b>FINALIZADO</b><p id="finTxt"></p><button class="btn pri oculto" id="finVolver" style="max-width:320px;margin-top:14px">Volver a mis repartos</button></div>
 <div class="rojo" id="rojo"><b id="rojoT"></b><p id="rojoP"></p><button class="btn" id="rojoOk">Entendido</button></div>
 <div class="toast" id="toast"></div>
 <canvas id="cv" style="display:none"></canvas>
@@ -10225,13 +10231,100 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // ---------- link: ?t=CODIGO&api=URL (queda guardado para abrir sin señal) ----------
   const q = new URLSearchParams(location.search);
   let cfg = LS.get('cfg', {});
-  if (q.get('t')) { cfg = { t: q.get('t'), api: q.get('api') || cfg.api || '' }; LS.set('cfg', cfg); if (LS.get('tok', '') !== cfg.t) { LS.set('tok', cfg.t); LS.set('datos', null); LS.set('cola', []); LS.set('parada', ''); LS.set('selC', ''); LS.set('orden', { carga: [], entrega: [] }); } }
-  if (!cfg.t || !cfg.api) { $('sinLink').classList.remove('oculto'); $('tSub').textContent = 'Sin reparto'; return; }
+  // Dos formas de entrar: (1) el link/QR de un reparto (?t=…) como siempre; (2) la app instalada: el chofer entra con su PIN y ve sus repartos de hoy.
+  const API_DEF = 'https://script.google.com/macros/s/AKfycbxxyKORqKsY-VRWkLnxjtJLNFPCA438sqG78YLDJJm5CNRq-Dcv4wydTe0NsBnCPncC/exec';
+  const hoyTxt = () => { const d = new Date(); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  if (q.get('api')) LS.set('api', q.get('api'));
+  const API = q.get('api') || LS.get('api', '') || cfg.api || API_DEF;
+  let ses = LS.get('ses', null);   // { k: llave del teléfono, chofer: { id, nombre } }
+  const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+  const aInicio = () => { LS.set('vista', 'home'); location.replace(location.pathname); };
+  // deja abierto el reparto elegido; si es otro, este teléfono empieza de cero con él
+  function usarReparto(t) {
+    if (LS.get('tok', '') !== t) {
+      if (LS.get('cola', []).length) return false;   // no se pierden escaneos sin enviar del reparto anterior
+      LS.set('tok', t); LS.set('datos', null); LS.set('cola', []); LS.set('parada', ''); LS.set('selC', ''); LS.set('orden', { carga: [], entrega: [] });
+    }
+    cfg = { t: t, api: API, dia: hoyTxt() }; LS.set('cfg', cfg); LS.set('vista', 'reparto'); return true;
+  }
+  if (q.get('t')) {   // link del reparto: igual que antes (si había otro reparto, se reemplaza)
+    if (LS.get('tok', '') !== q.get('t')) LS.set('cola', []);
+    usarReparto(q.get('t')); cfg.api = q.get('api') || API; LS.set('cfg', cfg);
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+  const enReparto = cfg.t && (LS.get('vista', '') === 'reparto' || (!ses && !LS.get('vista', ''))) && !(ses && cfg.dia && cfg.dia !== hoyTxt());
+  if (!enReparto) { inicio(); return; }
+  if (!cfg.api) cfg.api = API;
+
+  // ---------- inicio de la app: ingreso con PIN y «Mis repartos de hoy» ----------
+  function getJ(qs) { return fetch(API + (API.indexOf('?') === -1 ? '?' : '&') + qs, { cache: 'no-store' }).then(r => r.json()); }
+  function inicio() {
+    $('sync').classList.add('oculto'); $('app').classList.add('oculto'); $('sinLink').classList.add('oculto'); $('home').classList.remove('oculto');
+    if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+    ses ? mis() : login();
+  }
+  function salir(msg) { ses = null; LS.set('ses', null); LS.set('mis', null); LS.set('vista', 'home'); login(msg); }
+  function login(msg) {
+    $('tNom').textContent = 'Logística S · Chofer'; $('tSub').textContent = 'Ingresá con tu nombre y tu PIN';
+    $('home').innerHTML = (msg ? '<div class="aviso al" style="margin-bottom:12px">' + esc(msg) + '</div>' : '') +
+      '<div class="card"><h3 style="margin:0 0 4px">¿Quién sos?</h3><p class="mini" style="margin:0 0 10px">Tocá tu nombre.</p><div class="paradas" id="hCh" style="margin:0"><div class="mini">Cargando…</div></div></div>';
+    let L = LS.get('chofs', []);
+    const pint = () => { $('hCh').innerHTML = L.length ? L.map(c => '<button class="parada" data-id="' + esc(c.id) + '"><div class="sp"><b>' + esc(c.nombre) + '</b></div><span class="flecha">›</span></button>').join('')
+      : '<div class="mini">Todavía no hay choferes cargados. Pedile al depósito que te dé de alta.</div>'; };
+    $('hCh').onclick = e => { const b = e.target.closest('[data-id]'); if (b) pedirPin(L.find(c => c.id === b.dataset.id)); };
+    if (L.length) pint();
+    getJ('accion=choferes').then(j => { if (j.ok) { L = j.choferes; LS.set('chofs', L); pint(); } else if (!L.length) $('hCh').innerHTML = '<div class="mini">' + esc(j.error || 'No se pudo leer la lista.') + '</div>'; })
+      .catch(() => { if (!L.length) { $('hCh').innerHTML = '<div class="mini">Sin señal. Probá de nuevo cuando tengas conexión.</div><button class="btn sm" id="hRe" style="margin-top:8px">Reintentar</button>'; $('hRe').onclick = () => login(); } });
+  }
+  function pedirPin(c) {
+    if (!c) return; let v = '';
+    $('home').innerHTML = '<div class="card" style="text-align:center"><div class="mini">Hola</div><h3 style="margin:2px 0 12px;font-size:20px">' + esc(c.nombre) + '</h3><div class="pdots" id="pd"></div>' +
+      '<div class="mini" id="pErr" style="min-height:20px;color:#F5A3B1;font-weight:700"></div><div class="pad" id="pad">' +
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>' +
+      '<button class="btn pri" id="pOk" style="margin-top:14px" disabled>Entrar</button><button class="btn" id="pVol" style="margin-top:8px">No soy yo</button></div>';
+    const dots = () => { $('pd').innerHTML = Array.from({ length: Math.max(4, v.length) }, (_, i) => '<i class="' + (i < v.length ? 'on' : '') + '"></i>').join(''); $('pOk').disabled = v.length < 4; };
+    dots();
+    $('pad').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; $('pErr').textContent = ''; const k = b.dataset.k; if (k === '⌫') v = v.slice(0, -1); else if (v.length < 6) v += k; vib(15); dots(); };
+    $('pVol').onclick = () => login();
+    $('pOk').onclick = () => {
+      $('pOk').disabled = true; $('pOk').textContent = 'Entrando…';
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accion: 'login', id: c.id, pin: v }) }).then(r => r.json()).then(j => {
+        if (!j.ok) { v = ''; dots(); $('pErr').textContent = j.error || 'No se pudo entrar.'; $('pOk').textContent = 'Entrar'; vib([200, 100, 200]); return; }
+        ses = { k: j.llave, chofer: j.chofer }; LS.set('ses', ses); LS.set('mis', null); vib(40); mis();
+      }).catch(() => { $('pErr').textContent = 'Sin señal. Para entrar necesitás conexión.'; $('pOk').textContent = 'Entrar'; $('pOk').disabled = v.length < 4; });
+    };
+  }
+  function mis() {
+    $('tNom').textContent = ses.chofer.nombre; $('tSub').textContent = 'Mis repartos de hoy · ' + hoyTxt().slice(0, 5);
+    $('home').innerHTML = '<div class="paradas" id="mL"><div class="mini">Cargando…</div></div><div id="mMsg"></div><button class="btn" id="mAct">Actualizar</button><button class="btn" id="mSal" style="margin-top:8px;opacity:.7">Salir</button>';
+    $('mAct').onclick = mis;
+    $('mSal').onclick = () => { if (confirm('¿Salir? Para volver a entrar vas a necesitar tu PIN.')) salir(); };
+    $('mL').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return;
+      if (!usarReparto(b.dataset.t)) { $('mMsg').innerHTML = '<div class="aviso al" style="margin-bottom:12px">Tenés escaneos sin enviar del reparto anterior. Entrá a ese reparto con señal hasta que diga «Al día».</div>'; return; }
+      location.replace(location.pathname); };
+    const pint = d => {
+      $('mL').innerHTML = d.repartos.length ? d.repartos.map(r => {
+        const est = r.cerrado ? ['Cerrado', ''] : r.pedidos && r.entregados === r.pedidos ? ['Finalizado', 'ok'] : r.cargaTerminada ? ['En ruta', ''] : ['Para cargar', 'am'];
+        return '<button class="parada" data-t="' + esc(r.t) + '"><div class="sp"><b>' + esc(r.nombre) + '</b><small>' + r.pedidos + ' pedidos · ' + r.bultos + ' bultos' + (r.patente ? ' · ' + esc(r.patente) : '') +
+          (r.cargaTerminada ? ' · ' + r.entregados + '/' + r.pedidos + ' entregas' : '') + '</small></div><span class="tag ' + est[1] + '">' + est[0] + '</span><span class="flecha">›</span></button>';
+      }).join('') : '<div class="card" style="margin:0"><h3 style="margin:0 0 4px">No tenés repartos hoy</h3><p class="mini" style="margin:0">Cuando el depósito te asigne uno, aparece acá. Tocá «Actualizar».</p></div>';
+    };
+    const c = LS.get('mis', null); if (c && c.hoy === hoyTxt()) pint(c);
+    getJ('accion=mis&k=' + encodeURIComponent(ses.k)).then(j => {
+      if (j.salir) return salir(j.error);
+      if (j.ok) { LS.set('mis', j); pint(j); } else if (!(c && c.hoy === hoyTxt())) $('mL').innerHTML = '<div class="mini">' + esc(j.error || 'No se pudo leer.') + '</div>';
+    }).catch(() => { if (!(c && c.hoy === hoyTxt())) $('mL').innerHTML = '<div class="card" style="margin:0"><div class="mini">Sin señal. Tocá «Actualizar» cuando tengas conexión.</div></div>'; });
+  }
 
   let datos = LS.get('datos', null), cola = LS.get('cola', []), modo = 'carga', parada = LS.get('parada', ''), selC = LS.get('selC', ''), enviando = false;
   let orden = LS.get('orden', { carga: [], entrega: [] });   // el orden lo elige el chofer (queda en el teléfono)
   const equipo = (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1].slice(0, 50);
 
+  // volver a «Mis repartos» (solo si entró con PIN y no quedan escaneos sin enviar)
+  if (ses) {
+    const volver = () => { if (cola.length) { toast(cola.length + ' escaneos sin enviar. Esperá a tener señal.', 'am'); enviar(); return; } aInicio(); };
+    $('volver').classList.remove('oculto'); $('volver').onclick = volver; $('finVolver').classList.remove('oculto'); $('finVolver').onclick = volver;
+  }
   let ultimoCod = '', ultimoT = 0;   // para que la cámara no lea dos veces el mismo código seguido
   // ---------- sonido / vibración ----------
   let ctx = null;
