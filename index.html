@@ -10245,6 +10245,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   // ---------- estado: lo del servidor + lo que todavía no se envió ----------
   const eventos = () => (datos ? datos.eventos : []).concat(cola);
+  // bultos cerrados / parciales del pedido (B.C / B.P), si el reparto los trae
+  const bcbp = p => (p.cerrados != null && p.cerrados !== '') ? ' · B.C ' + p.cerrados + ' · B.P ' + p.parciales : '';
   const pedidoDe = cod => (datos ? datos.pedidos : []).find(p => p.codigos.indexOf(cod) !== -1);
   function hechos(tipo, clave) { const s = new Set(); eventos().forEach(e => { if (e.tipo === tipo && e.resultado === 'OK' && (!clave || e.parada === clave || (tipo === 'CARGA'))) s.add(e.codigo); }); return s; }
   const finDe = (tipo, clave) => eventos().filter(e => e.tipo === tipo && (!clave || e.parada === clave)).pop() || null;
@@ -10364,24 +10366,24 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       $('cEst').textContent = fc ? (fc.resultado === 'OK' ? 'Carga terminada' : 'Terminada con faltantes') : vc === tot && tot ? 'Completa' : 'Cargando'; $('cEst').className = 'tag ' + (fc ? (fc.resultado === 'OK' ? 'ok' : 'al') : vc === tot && tot ? 'ok' : 'am');
       if (selC && !datos.pedidos.some(p => p.clave === selC)) selC = '';
       $('cParadas').innerHTML = ordenados('carga').map((p, i, L) => { const n = p.codigos.filter(c => cg.has(c)).length, ok = n === p.codigos.length;
-        return '<div class="parada' + (p.clave === selC ? ' on' : '') + '" data-c="' + esc(p.clave) + '"><span class="cnt' + (ok ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.pedido) + (p.destino ? ' · ' + esc(p.destino) : '') + '</small></div>' +
+        return '<div class="parada' + (p.clave === selC ? ' on' : '') + '" data-c="' + esc(p.clave) + '"><span class="cnt' + (ok ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.pedido) + (p.destino ? ' · ' + esc(p.destino) : '') + esc(bcbp(p)) + '</small></div>' +
           '<span class="tag' + (ok ? ' ok' : '') + '">' + n + '/' + p.codigos.length + '</span>' + ordBtns('carga', p.clave, i, L.length) + '</div>'; }).join('') || '<div class="vacio">El reparto no tiene pedidos.</div>';
       const pc = datos.pedidos.find(x => x.clave === selC);
       $('cCard').classList.toggle('oculto', !pc);
-      if (pc) { const n = pc.codigos.filter(c => cg.has(c)).length; $('cTit').textContent = pc.cliente; $('cSub').textContent = pc.pedido + (pc.remito ? ' · Remito ' + pc.remito : '') + (pc.destino ? ' · ' + pc.destino : '');
+      if (pc) { const n = pc.codigos.filter(c => cg.has(c)).length; $('cTit').textContent = pc.cliente; $('cSub').textContent = pc.pedido + (pc.remito ? ' · Remito ' + pc.remito : '') + (pc.destino ? ' · ' + pc.destino : '') + bcbp(pc);
         $('cCont2').textContent = n + '/' + pc.codigos.length; $('cBar2').className = 'barra' + (n === pc.codigos.length ? ' ok' : ''); $('cBar2').firstElementChild.style.width = (n / pc.codigos.length * 100) + '%';
         $('cEst2').textContent = n === pc.codigos.length ? 'Completo' : 'Cargando'; $('cEst2').className = 'tag ' + (n === pc.codigos.length ? 'ok' : 'am'); }
       $('cFin').disabled = !!fc || r.cerrado; $('cFin').textContent = fc ? 'Carga terminada · ' + fc.hora.slice(11, 16) : 'Terminar la carga';
     } else {
       if (parada && !datos.pedidos.some(p => p.clave === parada)) parada = '';
       $('eParadas').innerHTML = ordenados('entrega').map((p, i, L) => { const n = p.codigos.filter(c => hechos('ENTREGA', p.clave).has(c)).length, f = finDe('FIN_ENTREGA', p.clave);
-        return '<div class="parada' + (p.clave === parada ? ' on' : '') + '" data-p="' + esc(p.clave) + '"><span class="cnt' + (f && f.resultado === 'OK' ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.destino || p.pedido) + '</small></div>' +
+        return '<div class="parada' + (p.clave === parada ? ' on' : '') + '" data-p="' + esc(p.clave) + '"><span class="cnt' + (f && f.resultado === 'OK' ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.destino || p.pedido) + esc(bcbp(p)) + '</small></div>' +
           (f ? '<span class="tag ' + (f.resultado === 'OK' ? 'ok' : 'al') + '">' + (f.resultado === 'OK' ? 'Entregado' : 'Con diferencia') + '</span>' : '<span class="tag">' + n + '/' + p.codigos.length + '</span>') + ordBtns('entrega', p.clave, i, L.length) + '</div>'; }).join('');
       const p = datos.pedidos.find(x => x.clave === parada);
       $('eCard').classList.toggle('oculto', !p); $('eFin').classList.toggle('oculto', !p);
       if (p) {
         const n = p.codigos.filter(c => hechos('ENTREGA', p.clave).has(c)).length, f = finDe('FIN_ENTREGA', p.clave);
-        $('eTit').textContent = p.cliente; $('eSub').textContent = p.pedido + (p.remito ? ' · Remito ' + p.remito : '') + (p.metodo ? ' · ' + p.metodo : '');
+        $('eTit').textContent = p.cliente; $('eSub').textContent = p.pedido + (p.remito ? ' · Remito ' + p.remito : '') + (p.metodo ? ' · ' + p.metodo : '') + bcbp(p);
         $('eCont').textContent = n + '/' + p.codigos.length; $('eBar').className = 'barra' + (n === p.codigos.length ? ' ok' : ''); $('eBar').firstElementChild.style.width = (n / p.codigos.length * 100) + '%';
         $('eEst').textContent = f ? (f.resultado === 'OK' ? 'Entregado' : 'Con diferencia') : n === p.codigos.length ? 'Completo' : 'Bajando'; $('eEst').className = 'tag ' + (f ? (f.resultado === 'OK' ? 'ok' : 'al') : n === p.codigos.length ? 'ok' : 'am');
         $('eFin').disabled = !!f || r.cerrado; $('eFin').textContent = f ? 'Entrega cerrada · ' + f.hora.slice(11, 16) : 'Cerrar esta entrega';
