@@ -10267,7 +10267,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function login(msg) {
     $('tNom').textContent = 'Logística S · Chofer'; $('tSub').textContent = 'Ingresá con tu nombre y tu PIN';
     $('home').innerHTML = (msg ? '<div class="aviso al" style="margin-bottom:12px">' + esc(msg) + '</div>' : '') +
+      (cfg.t ? '<button class="btn" id="hRep" style="margin-bottom:12px">‹ Volver al reparto que estaba abierto</button>' : '') +
       '<div class="card"><h3 style="margin:0 0 4px">¿Quién sos?</h3><p class="mini" style="margin:0 0 10px">Tocá tu nombre.</p><div class="paradas" id="hCh" style="margin:0"><div class="mini">Cargando…</div></div></div>';
+    if ($('hRep')) $('hRep').onclick = () => { LS.set('vista', 'reparto'); location.replace(location.pathname); };
     let L = LS.get('chofs', []);
     const pint = () => { $('hCh').innerHTML = L.length ? L.map(c => '<button class="parada" data-id="' + esc(c.id) + '"><div class="sp"><b>' + esc(c.nombre) + '</b></div><span class="flecha">›</span></button>').join('')
       : '<div class="mini">Todavía no hay choferes cargados. Pedile al depósito que te dé de alta.</div>'; };
@@ -10321,9 +10323,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   const equipo = (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1].slice(0, 50);
 
   // volver a «Mis repartos» (solo si entró con PIN y no quedan escaneos sin enviar)
-  if (ses) {
+  {   // con PIN vuelve a «Mis repartos»; sin PIN (entró por link) va al ingreso, con opción de volver a este reparto
     const volver = () => { if (cola.length) { toast(cola.length + ' escaneos sin enviar. Esperá a tener señal.', 'am'); enviar(); return; } aInicio(); };
-    $('volver').classList.remove('oculto'); $('volver').onclick = volver; $('finVolver').classList.remove('oculto'); $('finVolver').onclick = volver;
+    $('volver').classList.remove('oculto'); $('volver').title = ses ? 'Mis repartos' : 'Entrar con mi PIN'; $('volver').onclick = volver;
+    if (ses) { $('finVolver').classList.remove('oculto'); $('finVolver').onclick = volver; }
   }
   let ultimoCod = '', ultimoT = 0;   // para que la cámara no lea dos veces el mismo código seguido
   // ---------- sonido / vibración ----------
