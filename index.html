@@ -62,6 +62,10 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
 .hoja{ width:100%; max-width:520px; background:#111113; border-radius:24px 24px 0 0; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); }
 .hoja h3{ margin:0 0 4px; font-size:19px; } .hoja p{ margin:0 0 12px; color:var(--muted); font-size:14px; }
 .vacio{ padding:22px; text-align:center; color:var(--muted); border-radius:18px; border:1.5px dashed #26262A; font-size:14px; }
+.parada .ord{ display:flex; flex-direction:column; gap:4px; } .parada .ord span{ width:34px; height:26px; border-radius:8px; background:#1C1C20; display:grid; place-items:center; font-size:12px; color:#CFCFD4; }
+.fin{ position:fixed; inset:0; z-index:95; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px; text-align:center; background:radial-gradient(520px 340px at 50% 30%, rgba(46,212,122,.18), transparent 70%), #050505; }
+.fin-ok{ width:96px; height:96px; border-radius:50%; background:var(--ok); color:#06130B; display:grid; place-items:center; font-size:52px; font-weight:900; box-shadow:0 0 40px -6px var(--ok); }
+.fin b{ font-size:38px; letter-spacing:.04em; } .fin p{ margin:0; color:#CFCFD4; font-size:16px; max-width:360px; }
 .oculto{ display:none !important; }
 </style>
 </head>
@@ -84,12 +88,16 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
     <section id="vCarga">
       <div class="card"><div class="cab"><h3>Carga del reparto</h3><span class="tag" id="cEst"></span></div>
         <div class="big"><b id="cCont">0/0</b><span>bultos en el camión</span></div><div class="barra" id="cBar"><i style="width:0"></i></div></div>
-      <div class="card lista" id="cPeds"></div>
+      <div class="lab" style="margin:4px 2px 8px">Clientes · tocá el que cargás ahora · ▲▼ para ordenar</div>
+      <div class="paradas" id="cParadas"></div>
+      <div class="card oculto" id="cCard"><div class="cab"><h3 id="cTit"></h3><span class="tag" id="cEst2"></span></div><div class="mini" id="cSub"></div>
+        <div class="big"><b id="cCont2">0/0</b><span>bultos de este cliente</span></div><div class="barra" id="cBar2"><i style="width:0"></i></div></div>
       <button class="btn pri" id="cFin">Terminar la carga</button>
     </section>
 
     <!-- ENTREGA -->
     <section id="vEntrega" class="oculto">
+      <div class="lab" style="margin:4px 2px 8px">Paradas · tocá el cliente donde estás · ▲▼ para ordenar</div>
       <div class="paradas" id="eParadas"></div>
       <div class="card" id="eCard"><div class="cab"><h3 id="eTit"></h3><span class="tag" id="eEst"></span></div>
         <div class="mini" id="eSub"></div>
@@ -99,6 +107,7 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
   </div>
 </main>
 <div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>
+<div class="fin oculto" id="fin"><div class="fin-ok">✓</div><b>FINALIZADO</b><p id="finTxt"></p></div>
 <div class="rojo" id="rojo"><b id="rojoT"></b><p id="rojoP"></p><button class="btn" id="rojoOk">Entendido</button></div>
 <div class="toast" id="toast"></div>
 <canvas id="cv" style="display:none"></canvas>
@@ -10216,18 +10225,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // ---------- link: ?t=CODIGO&api=URL (queda guardado para abrir sin señal) ----------
   const q = new URLSearchParams(location.search);
   let cfg = LS.get('cfg', {});
-  if (q.get('t')) { cfg = { t: q.get('t'), api: q.get('api') || cfg.api || '' }; LS.set('cfg', cfg); if (LS.get('tok', '') !== cfg.t) { LS.set('tok', cfg.t); LS.set('datos', null); LS.set('cola', []); LS.set('parada', ''); } }
+  if (q.get('t')) { cfg = { t: q.get('t'), api: q.get('api') || cfg.api || '' }; LS.set('cfg', cfg); if (LS.get('tok', '') !== cfg.t) { LS.set('tok', cfg.t); LS.set('datos', null); LS.set('cola', []); LS.set('parada', ''); LS.set('selC', ''); LS.set('orden', { carga: [], entrega: [] }); } }
   if (!cfg.t || !cfg.api) { $('sinLink').classList.remove('oculto'); $('tSub').textContent = 'Sin reparto'; return; }
 
-  let datos = LS.get('datos', null), cola = LS.get('cola', []), modo = 'carga', parada = LS.get('parada', ''), enviando = false, ultimoOk = 0;
+  let datos = LS.get('datos', null), cola = LS.get('cola', []), modo = 'carga', parada = LS.get('parada', ''), selC = LS.get('selC', ''), enviando = false;
+  let orden = LS.get('orden', { carga: [], entrega: [] });   // el orden lo elige el chofer (queda en el teléfono)
   const equipo = (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1].slice(0, 50);
 
+  let ultimoCod = '', ultimoT = 0;   // para que la cámara no lea dos veces el mismo código seguido
   // ---------- sonido / vibración ----------
   let ctx = null;
   function beep(ok) { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = ok ? 1250 : 220; o.type = ok ? 'sine' : 'square'; g.gain.value = ok ? .12 : .2; o.start(); o.stop(ctx.currentTime + (ok ? .08 : .5)); } catch (e) {} try { navigator.vibrate && navigator.vibrate(ok ? 40 : [200, 100, 200, 100, 200]); } catch (e) {} }
   function toast(t, c) { const e = $('toast'); e.textContent = t; e.className = 'toast on ' + (c || ''); clearTimeout(e._t); e._t = setTimeout(() => e.className = 'toast', 1800); }
   function rojo(t, p) { $('rojoT').textContent = t; $('rojoP').innerHTML = p; $('rojo').classList.add('on'); beep(false); }
-  $('rojoOk').onclick = () => $('rojo').classList.remove('on');
+  $('rojoOk').onclick = () => { $('rojo').classList.remove('on'); ultimoCod = ''; };
   function hoja(h) { $('hoja').innerHTML = h; $('velo').classList.add('on'); }
   const cerrarHoja = () => $('velo').classList.remove('on');
   $('velo').addEventListener('click', e => { if (e.target.id === 'velo') cerrarHoja(); });
@@ -10275,7 +10286,6 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function agregar(ev) { ev.id = nid(); ev.hora = ahora(); ev.quien = datos && datos.reparto ? datos.reparto.chofer : ''; ev.equipo = equipo; cola.push(ev); LS.set('cola', cola); pintar(); if (navigator.onLine) setTimeout(enviar, 300); }
 
   // ---------- escaneo ----------
-  let ultimoCod = '', ultimoT = 0;
   function escanear(cod) {
     cod = String(cod || '').toUpperCase().replace(/\s+/g, '').trim();
     if (!cod || !datos) return;
@@ -10285,6 +10295,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     const p = pedidoDe(cod);
     if (!p) { agregar({ tipo: modo === 'carga' ? 'CARGA' : 'ENTREGA', codigo: cod, parada: modo === 'entrega' ? parada : '', resultado: 'AJENO' }); return rojo('¡No es de este reparto!', 'El bulto <b>' + esc(cod) + '</b> no va en tu reparto. <b>Dejalo / bajalo.</b>'); }
     if (modo === 'carga') {
+      if (!selC) return toast('Elegí primero el cliente que estás cargando', 'am');
+      if (p.clave !== selC) { const pc = datos.pedidos.find(x => x.clave === selC) || {}; return rojo('¡Es de otro cliente!', 'Este bulto es de <b>' + esc(p.cliente) + '</b> (' + esc(p.pedido) + ').<br>Estás cargando <b>' + esc(pc.cliente || '') + '</b>: terminalo primero o tocá el otro cliente.'); }
       if (hechos('CARGA').has(cod)) { beep(false); return toast('Ya estaba escaneado', 'am'); }
       agregar({ tipo: 'CARGA', codigo: cod, parada: '', resultado: 'OK' }); beep(true); flash();
       const n = p.codigos.filter(c => hechos('CARGA').has(c)).length;
@@ -10341,16 +10353,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('vCarga').classList.toggle('oculto', modo !== 'carga'); $('vEntrega').classList.toggle('oculto', modo !== 'entrega');
     const cg = hechos('CARGA'), tot = datos.pedidos.reduce((t, p) => t + p.codigos.length, 0), vc = datos.pedidos.reduce((t, p) => t + p.codigos.filter(c => cg.has(c)).length, 0);
     const fc = finDe('FIN_CARGA');
+    // FINALIZADO: todas las entregas cerradas → solo eso en pantalla
+    const todasCerradas = datos.pedidos.length > 0 && datos.pedidos.every(p => finDe('FIN_ENTREGA', p.clave));
+    $('fin').classList.toggle('oculto', !todasCerradas);
+    document.querySelector('main').classList.toggle('oculto', todasCerradas);   // FINALIZADO: no se muestra nada más
+    if (todasCerradas) { cerrarCam(); const dif = datos.pedidos.filter(p => finDe('FIN_ENTREGA', p.clave).resultado !== 'OK').length;
+      $('finTxt').textContent = r.nombre + ' · ' + datos.pedidos.length + (datos.pedidos.length === 1 ? ' entrega' : ' entregas') + (dif ? ' · ' + dif + ' con diferencia' : ' conformes') + (cola.length ? ' · enviando ' + cola.length + ' escaneos…' : ''); return; }
     if (modo === 'carga') {
       $('cCont').textContent = vc + '/' + tot; $('cBar').className = 'barra' + (vc === tot && tot ? ' ok' : ''); $('cBar').firstElementChild.style.width = (tot ? vc / tot * 100 : 0) + '%';
       $('cEst').textContent = fc ? (fc.resultado === 'OK' ? 'Carga terminada' : 'Terminada con faltantes') : vc === tot && tot ? 'Completa' : 'Cargando'; $('cEst').className = 'tag ' + (fc ? (fc.resultado === 'OK' ? 'ok' : 'al') : vc === tot && tot ? 'ok' : 'am');
-      $('cPeds').innerHTML = datos.pedidos.map(p => { const n = p.codigos.filter(c => cg.has(c)).length; return '<div class="it"><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.pedido) + (p.destino ? ' · ' + esc(p.destino) : '') + '</small></div><span class="cnt' + (n === p.codigos.length ? ' ok' : '') + '">' + n + '/' + p.codigos.length + '</span></div>'; }).join('') || '<div class="vacio">El reparto no tiene pedidos.</div>';
+      if (selC && !datos.pedidos.some(p => p.clave === selC)) selC = '';
+      $('cParadas').innerHTML = ordenados('carga').map((p, i, L) => { const n = p.codigos.filter(c => cg.has(c)).length, ok = n === p.codigos.length;
+        return '<div class="parada' + (p.clave === selC ? ' on' : '') + '" data-c="' + esc(p.clave) + '"><span class="cnt' + (ok ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.pedido) + (p.destino ? ' · ' + esc(p.destino) : '') + '</small></div>' +
+          '<span class="tag' + (ok ? ' ok' : '') + '">' + n + '/' + p.codigos.length + '</span>' + ordBtns('carga', p.clave, i, L.length) + '</div>'; }).join('') || '<div class="vacio">El reparto no tiene pedidos.</div>';
+      const pc = datos.pedidos.find(x => x.clave === selC);
+      $('cCard').classList.toggle('oculto', !pc);
+      if (pc) { const n = pc.codigos.filter(c => cg.has(c)).length; $('cTit').textContent = pc.cliente; $('cSub').textContent = pc.pedido + (pc.remito ? ' · Remito ' + pc.remito : '') + (pc.destino ? ' · ' + pc.destino : '');
+        $('cCont2').textContent = n + '/' + pc.codigos.length; $('cBar2').className = 'barra' + (n === pc.codigos.length ? ' ok' : ''); $('cBar2').firstElementChild.style.width = (n / pc.codigos.length * 100) + '%';
+        $('cEst2').textContent = n === pc.codigos.length ? 'Completo' : 'Cargando'; $('cEst2').className = 'tag ' + (n === pc.codigos.length ? 'ok' : 'am'); }
       $('cFin').disabled = !!fc || r.cerrado; $('cFin').textContent = fc ? 'Carga terminada · ' + fc.hora.slice(11, 16) : 'Terminar la carga';
     } else {
       if (parada && !datos.pedidos.some(p => p.clave === parada)) parada = '';
-      $('eParadas').innerHTML = datos.pedidos.map((p, i) => { const n = p.codigos.filter(c => hechos('ENTREGA', p.clave).has(c)).length, f = finDe('FIN_ENTREGA', p.clave);
-        return '<button class="parada' + (p.clave === parada ? ' on' : '') + '" data-p="' + esc(p.clave) + '"><span class="cnt' + (f && f.resultado === 'OK' ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.destino || p.pedido) + '</small></div>' +
-          (f ? '<span class="tag ' + (f.resultado === 'OK' ? 'ok' : 'al') + '">' + (f.resultado === 'OK' ? 'Entregado' : 'Con diferencia') + '</span>' : '<span class="tag">' + n + '/' + p.codigos.length + '</span>') + '</button>'; }).join('');
+      $('eParadas').innerHTML = ordenados('entrega').map((p, i, L) => { const n = p.codigos.filter(c => hechos('ENTREGA', p.clave).has(c)).length, f = finDe('FIN_ENTREGA', p.clave);
+        return '<div class="parada' + (p.clave === parada ? ' on' : '') + '" data-p="' + esc(p.clave) + '"><span class="cnt' + (f && f.resultado === 'OK' ? ' ok' : '') + '">' + (i + 1) + '</span><div class="sp"><b>' + esc(p.cliente) + '</b><small>' + esc(p.destino || p.pedido) + '</small></div>' +
+          (f ? '<span class="tag ' + (f.resultado === 'OK' ? 'ok' : 'al') + '">' + (f.resultado === 'OK' ? 'Entregado' : 'Con diferencia') + '</span>' : '<span class="tag">' + n + '/' + p.codigos.length + '</span>') + ordBtns('entrega', p.clave, i, L.length) + '</div>'; }).join('');
       const p = datos.pedidos.find(x => x.clave === parada);
       $('eCard').classList.toggle('oculto', !p); $('eFin').classList.toggle('oculto', !p);
       if (p) {
@@ -10362,7 +10388,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
     }
   }
-  $('eParadas').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; parada = b.dataset.p; LS.set('parada', parada); pintar(); });
+  // orden elegido por el chofer (los pedidos nuevos van al final)
+  function ordenados(m) { const o = orden[m] || [], L = datos.pedidos.slice(), base = datos.pedidos.slice(); return L.sort((a, b) => { const ia = o.indexOf(a.clave), ib = o.indexOf(b.clave); return (ia < 0 ? 1e6 + base.indexOf(a) : ia) - (ib < 0 ? 1e6 + base.indexOf(b) : ib); }); }
+  const ordBtns = (m, k, i, n) => '<div class="ord"><span data-mov="-1" data-k="' + esc(k) + '" data-m="' + m + '" style="' + (i ? '' : 'opacity:.25') + '">▲</span><span data-mov="1" data-k="' + esc(k) + '" data-m="' + m + '" style="' + (i < n - 1 ? '' : 'opacity:.25') + '">▼</span></div>';
+  function mover(m, k, d) { const L = ordenados(m).map(p => p.clave), i = L.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= L.length) return; L.splice(i, 1); L.splice(j, 0, k); orden[m] = L; LS.set('orden', orden); pintar(); }
+  ['cParadas', 'eParadas'].forEach(id => $(id).addEventListener('click', e => { const o = e.target.closest('[data-mov]'); if (o) { e.stopPropagation(); mover(o.dataset.m, o.dataset.k, Number(o.dataset.mov)); } }, true));
+  $('cParadas').addEventListener('click', e => { if (e.target.closest('[data-mov]')) return; const b = e.target.closest('[data-c]'); if (!b) return; selC = b.dataset.c; LS.set('selC', selC); ultimoCod = ''; pintar(); });
+  $('eParadas').addEventListener('click', e => { if (e.target.closest('[data-mov]')) return; const b = e.target.closest('[data-p]'); if (!b) return; parada = b.dataset.p; LS.set('parada', parada); ultimoCod = ''; pintar(); });
 
   function pedirMotivo(tit, txt, ok) {
     hoja('<h3>' + esc(tit) + '</h3><p>' + txt + '</p><label class="lab">Motivo (obligatorio)</label><input class="campo" id="mot" style="text-transform:none" placeholder="Ej.: el cliente rechazó un bulto"><div class="fila" style="margin-top:12px"><button class="btn" id="motNo">Volver</button><button class="btn al" id="motOk">Confirmar</button></div>');
