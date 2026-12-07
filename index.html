@@ -16,7 +16,7 @@
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } html,body{ margin:0; }
 body{ font:600 15px/1.45 Urbanist,system-ui,-apple-system,sans-serif; color:var(--text); background:radial-gradient(520px 340px at 70% -8%, rgba(178,70,255,.16), transparent 70%), var(--bg); min-height:100vh; padding-bottom:env(safe-area-inset-bottom); }
 button,input{ font:inherit; color:inherit; }
-main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-top)) 14px 90px; }
+main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom)); }
 .top{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
 .logo{ width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#B246FF,#5B2A9A); display:grid; place-items:center; font-weight:900; flex:none; }
 .top b{ display:block; font-size:16px; line-height:1.15; } .top small{ color:var(--muted); font-size:12.5px; } .sp{ flex:1; }
@@ -67,6 +67,17 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
 .fin-ok{ width:96px; height:96px; border-radius:50%; background:var(--ok); color:#06130B; display:grid; place-items:center; font-size:52px; font-weight:900; box-shadow:0 0 40px -6px var(--ok); }
 .fin b{ font-size:38px; letter-spacing:.04em; } .fin p{ margin:0; color:#CFCFD4; font-size:16px; max-width:360px; }
 .oculto{ display:none !important; }
+/* ---- menú de navegación inferior ---- */
+.nav{ position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); width:min(500px, calc(100% - 20px)); height:68px; border-radius:24px; z-index:60;
+  background:#141416; box-shadow:0 0 0 1px rgba(255,255,255,.07), 0 20px 40px -12px rgba(0,0,0,.95); display:grid; grid-template-columns:repeat(4,1fr); }
+.nav button{ position:relative; border:0; background:none; color:#8A8A91; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; padding:0 0 11px; font:700 11.5px Urbanist,system-ui,sans-serif; cursor:pointer; }
+.nav button svg{ width:24px; height:24px; transition:opacity .15s, transform .2s; } .nav button.on svg{ opacity:0; transform:translateY(-8px); }
+.nav button.on span{ color:#fff; font-weight:900; } .nav button.dis{ opacity:.35; }
+.nav-ind{ position:absolute; top:-26px; left:calc(var(--i, 0) * 25% + 12.5% - 29px); width:58px; height:58px; border-radius:50%; display:grid; place-items:center; color:#fff; pointer-events:none;
+  background:linear-gradient(135deg,#B246FF,#5B2A9A); box-shadow:0 0 0 7px var(--bg), 0 0 0 8px rgba(255,255,255,.07), 0 12px 26px -6px rgba(178,70,255,.85); transition:left .32s cubic-bezier(.3,1.35,.5,1); }
+.nav-ind svg{ width:26px; height:26px; }
+.nav .pto{ position:absolute; top:10px; right:calc(50% - 20px); width:9px; height:9px; border-radius:50%; background:var(--am); box-shadow:0 0 0 2px #141416; }
+.cta{ display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:14px; margin:6px 0 14px; } .cta span{ color:var(--muted); } .cta b{ text-align:right; }
 .volver{ width:34px; height:34px; border-radius:10px; border:0; background:#141416; box-shadow:inset 0 0 0 1px #2A2A2E; color:#fff; font-size:22px; font-weight:800; flex:none; cursor:pointer; }
 .pdots{ display:flex; justify-content:center; gap:12px; margin:4px 0 6px; } .pdots i{ width:14px; height:14px; border-radius:50%; box-shadow:inset 0 0 0 2px #3A3A40; } .pdots i.on{ background:#C98BFF; box-shadow:none; }
 .pad{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:300px; margin:8px auto 0; }
@@ -112,6 +123,12 @@ main{ max-width:520px; margin:0 auto; padding:calc(10px + env(safe-area-inset-to
     </section>
   </div>
 </main>
+<nav class="nav oculto" id="nav"><i class="nav-ind" id="navInd"></i>
+  <button type="button" data-n="rep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Repartos</span></button>
+  <button type="button" data-n="carga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3.5V16h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M7.5 8.5v4.5M5.5 10.5l2-2 2 2"/></svg><span>Carga</span></button>
+  <button type="button" data-n="entrega"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><path d="m9.5 10 1.8 1.8L15 8.3"/></svg><span>Entrega</span></button>
+  <button type="button" data-n="cuenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.4 18.6c1.3-2.2 3.3-3.3 5.6-3.3s4.3 1.1 5.6 3.3"/></svg><span>Cuenta</span></button>
+</nav>
 <div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>
 <div class="fin oculto" id="fin"><div class="fin-ok">✓</div><b>FINALIZADO</b><p id="finTxt"></p><button class="btn pri oculto" id="finVolver" style="max-width:320px;margin-top:14px">Volver a mis repartos</button></div>
 <div class="rojo" id="rojo"><b id="rojoT"></b><p id="rojoP"></p><button class="btn" id="rojoOk">Entendido</button></div>
@@ -10239,6 +10256,31 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   let ses = LS.get('ses', null);   // { k: llave del teléfono, chofer: { id, nombre } }
   const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   const aInicio = () => { LS.set('vista', 'home'); location.replace(location.pathname); };
+  // ---------- menú de navegación inferior: Repartos · Carga · Entrega · Cuenta ----------
+  const NAV = { rep: null, carga: null, entrega: null, cuenta: null };   // qué hace cada botón (lo define cada pantalla)
+  function navPintar(activo, dis) {
+    const n = $('nav'); n.classList.remove('oculto'); const bs = [...n.querySelectorAll('[data-n]')], i = bs.findIndex(b => b.dataset.n === activo);
+    bs.forEach(b => { b.classList.toggle('on', b.dataset.n === activo); b.classList.toggle('dis', (dis || []).indexOf(b.dataset.n) !== -1); });
+    n.style.setProperty('--i', Math.max(0, i)); $('navInd').innerHTML = i >= 0 ? bs[i].querySelector('svg').outerHTML : '';
+  }
+  $('nav').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b && NAV[b.dataset.n]) { vib(12); NAV[b.dataset.n](); } });
+  function navCuenta(extra) {   // hoja «Cuenta»: chofer, reparto, sincronización y salir
+    const nom = ses ? ses.chofer.nombre : (extra && extra.chofer) || 'Sin ingresar', pat = (ses && ses.chofer.patente) || (extra && extra.patente) || '';
+    $('hoja').innerHTML = '<h3>' + esc(nom) + '</h3><p>' + (ses ? 'Ingresaste con tu PIN.' : 'Entraste con el link del reparto.') + '</p><div class="cta">' +
+      (pat ? '<span>Patente</span><b>' + esc(pat) + '</b>' : '') + (extra && extra.reparto ? '<span>Reparto</span><b>' + esc(extra.reparto) + '</b>' : '') +
+      '<span>Escaneos sin enviar</span><b>' + LS.get('cola', []).length + '</b><span>Hoy</span><b>' + hoyTxt() + '</b><span>Versión</span><b>App chofer 5</b></div>' +
+      (extra && extra.sync ? '<button class="btn" id="cSync" style="margin-bottom:8px">Sincronizar ahora</button>' : '') +
+      (ses ? '<button class="btn al" id="cSal" style="margin-bottom:8px">Salir</button>' : '<button class="btn pri" id="cPin" style="margin-bottom:8px">Entrar con mi PIN</button>') +
+      '<button class="btn" id="cCer">Cerrar</button>';
+    $('velo').classList.add('on');
+    $('cCer').onclick = () => $('velo').classList.remove('on');
+    if ($('cSync')) $('cSync').onclick = () => { $('velo').classList.remove('on'); extra.sync(); };
+    if ($('cSal')) $('cSal').onclick = () => {
+      if (LS.get('cola', []).length) { $('hoja').querySelector('p').innerHTML = '<span style="color:#F5A3B1">Hay escaneos sin enviar: esperá a tener señal antes de salir.</span>'; return; }
+      if (!confirm('¿Salir? Para volver a entrar vas a necesitar tu PIN.')) return;
+      ses = null; LS.set('ses', null); LS.set('mis', null); aInicio(); };
+    if ($('cPin')) $('cPin').onclick = () => { if (LS.get('cola', []).length) { $('hoja').querySelector('p').innerHTML = '<span style="color:#F5A3B1">Hay escaneos sin enviar: esperá a tener señal.</span>'; return; } aInicio(); };
+  }
   // deja abierto el reparto elegido; si es otro, este teléfono empieza de cero con él
   function usarReparto(t) {
     if (LS.get('tok', '') !== t) {
@@ -10265,6 +10307,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function salir(msg) { ses = null; LS.set('ses', null); LS.set('mis', null); LS.set('vista', 'home'); login(msg); }
   function login(msg) {
+    $('nav').classList.add('oculto');
     $('tNom').textContent = 'Logística S · Chofer'; $('tSub').textContent = 'Ingresá con tu nombre y tu PIN';
     $('home').innerHTML = (msg ? '<div class="aviso al" style="margin-bottom:12px">' + esc(msg) + '</div>' : '') +
       (cfg.t ? '<button class="btn" id="hRep" style="margin-bottom:12px">‹ Volver al reparto que estaba abierto</button>' : '') +
@@ -10297,11 +10340,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     };
   }
   function mis() {
+    const abrir = m => () => { if (!cfg.t || !usarReparto(cfg.t)) { $('mMsg').innerHTML = '<div class="aviso" style="margin-bottom:12px">Elegí un reparto de la lista.</div>'; return; } LS.set('modo', m); location.replace(location.pathname); };
+    NAV.rep = mis; NAV.carga = abrir('carga'); NAV.entrega = abrir('entrega'); NAV.cuenta = () => navCuenta({});
+    navPintar('rep', cfg.t ? [] : ['carga', 'entrega']);
     $('tNom').textContent = ses.chofer.nombre; $('tSub').textContent = 'Mis repartos de hoy · ' + hoyTxt().slice(0, 5);
     $('home').innerHTML = '<div class="paradas" id="mL"><div class="mini">Cargando…</div></div><div id="mMsg"></div><button class="btn" id="mAct">Actualizar</button><button class="btn" id="mSal" style="margin-top:8px;opacity:.7">Salir</button>';
     $('mAct').onclick = mis;
     $('mSal').onclick = () => { if (confirm('¿Salir? Para volver a entrar vas a necesitar tu PIN.')) salir(); };
     $('mL').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return;
+      LS.set('modo', 'carga');
       if (!usarReparto(b.dataset.t)) { $('mMsg').innerHTML = '<div class="aviso al" style="margin-bottom:12px">Tenés escaneos sin enviar del reparto anterior. Entrá a ese reparto con señal hasta que diga «Al día».</div>'; return; }
       location.replace(location.pathname); };
     const pint = d => {
@@ -10318,7 +10365,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }).catch(() => { if (!(c && c.hoy === hoyTxt())) $('mL').innerHTML = '<div class="card" style="margin:0"><div class="mini">Sin señal. Tocá «Actualizar» cuando tengas conexión.</div></div>'; });
   }
 
-  let datos = LS.get('datos', null), cola = LS.get('cola', []), modo = 'carga', parada = LS.get('parada', ''), selC = LS.get('selC', ''), enviando = false;
+  let datos = LS.get('datos', null), cola = LS.get('cola', []), modo = LS.get('modo', 'carga') === 'entrega' ? 'entrega' : 'carga', parada = LS.get('parada', ''), selC = LS.get('selC', ''), enviando = false;
   let orden = LS.get('orden', { carga: [], entrega: [] });   // el orden lo elige el chofer (queda en el teléfono)
   const equipo = (navigator.userAgent.match(/\(([^)]+)\)/) || ['', ''])[1].slice(0, 50);
 
@@ -10326,6 +10373,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   {   // con PIN vuelve a «Mis repartos»; sin PIN (entró por link) va al ingreso, con opción de volver a este reparto
     const volver = () => { if (cola.length) { toast(cola.length + ' escaneos sin enviar. Esperá a tener señal.', 'am'); enviar(); return; } aInicio(); };
     $('volver').classList.remove('oculto'); $('volver').title = ses ? 'Mis repartos' : 'Entrar con mi PIN'; $('volver').onclick = volver;
+    NAV.rep = volver;
     if (ses) { $('finVolver').classList.remove('oculto'); $('finVolver').onclick = volver; }
   }
   let ultimoCod = '', ultimoT = 0;   // para que la cámara no lea dos veces el mismo código seguido
@@ -10371,6 +10419,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     enviando = false; pintar();
   }
   function pintarSync(err) {
+    const cb = document.querySelector('#nav [data-n="cuenta"]'), pto = cb && cb.querySelector('.pto');   // punto en «Cuenta» si hay escaneos sin enviar
+    if (cb && cola.length && !pto) cb.insertAdjacentHTML('beforeend', '<i class="pto"></i>'); else if (pto && !cola.length) pto.remove();
     const s = $('sync'), off = !navigator.onLine;
     s.className = 'sync ' + (off ? 'off' : cola.length ? 'pend' : 'ok');
     $('syncT').textContent = off ? 'Sin señal' + (cola.length ? ' · ' + cola.length : '') : enviando ? 'Enviando…' : cola.length ? cola.length + ' sin enviar' : 'Al día';
@@ -10440,7 +10490,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   document.addEventListener('visibilitychange', () => { if (document.hidden) cerrarCam(); });
 
   // ---------- pantallas ----------
-  $('seg').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; modo = b.dataset.m; [...$('seg').children].forEach(x => x.classList.toggle('on', x === b)); pintar(); });
+  const ponerModo = m => { modo = m; LS.set('modo', m); [...$('seg').children].forEach(x => x.classList.toggle('on', x.dataset.m === m)); navPintar(m); pintar(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('seg').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) ponerModo(b.dataset.m); });
+  $('seg').classList.add('oculto');   // CARGA / ENTREGA se eligen desde el menú de abajo
+  NAV.carga = () => ponerModo('carga'); NAV.entrega = () => ponerModo('entrega');
+  NAV.cuenta = () => navCuenta({ chofer: datos && datos.reparto ? datos.reparto.chofer : '', patente: datos && datos.reparto ? datos.reparto.patente : '', reparto: datos && datos.reparto ? datos.reparto.nombre : '', sync: () => { traer().then(enviar); } });
+  navPintar(modo); [...$('seg').children].forEach(x => x.classList.toggle('on', x.dataset.m === modo));
   function pintar() {
     pintarSync();
     if (!datos) return;

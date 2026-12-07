@@ -1,6 +1,6 @@
 // Logística S · Chofer: guarda la app en el teléfono para que abra sin señal.
 // Los datos del reparto y los escaneos NO pasan por acá (se guardan en la app y se envían a la API).
-const CACHE = 'ls-chofer-v5';
+const CACHE = 'ls-chofer-v6';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icono.svg', './icono-192.png', './icono-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
