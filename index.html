@@ -10435,6 +10435,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   // ---------- escaneo ----------
   function escanear(cod) {
+    { const m = String(cod || '').match(/[?&]b=([^&#\s]+)/i); if (m) { try { cod = decodeURIComponent(m[1]); } catch (e) { cod = m[1]; } } }   // QR nuevo: link …/ls/?b=CÓDIGO
     cod = String(cod || '').toUpperCase().replace(/\s+/g, '').trim();
     if (!cod || !datos) return;
     const t = Date.now(); if (cod === ultimoCod && t - ultimoT < 2500) return; ultimoCod = cod; ultimoT = t;
